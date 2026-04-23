@@ -1,0 +1,106 @@
+#include <Arduino.h>
+
+const uint8_t PWM1_PIN = D6;
+const uint8_t PWM2_PIN = D5;
+const uint32_t PWM_FREQ = 17578;
+
+struct PWMSetting {
+  int cutoffHz;
+  uint16_t pwm1;
+  uint16_t pwm2;
+};
+
+PWMSetting settings[16] = {
+  {100,   40,   45},
+  {189,   70,   75},
+  {261,   85,   90},
+  {358,   100,  105},
+  {493,   115,  125},
+  {679,   150,  165},
+  {934,   190,  210},
+  {1285,  240,  265},
+  {1768,  315,  350},
+  {2433,  420,  465},
+  {3348,  570,  630},
+  {4606,  790,  870},
+  {6338,  1145, 1260},
+  {8721,  1590, 1750},
+  {12000, 2380, 2600},
+  {16512, 3450, 3760}
+};
+
+int currentIndex = 14; // start at 12000 Hz
+
+void applySetting(int index) {
+  analogWrite(PWM1_PIN, settings[index].pwm1);
+  analogWrite(PWM2_PIN, settings[index].pwm2);
+
+  Serial.println();
+  Serial.println("Current LPF Setting");
+  Serial.print("Step: ");
+  Serial.println(index + 1);
+  Serial.print("Cutoff Frequency: ");
+  Serial.print(settings[index].cutoffHz);
+  Serial.println(" Hz");
+  Serial.print("PWM1 value: ");
+  Serial.println(settings[index].pwm1);
+  Serial.print("PWM2 value: ");
+  Serial.println(settings[index].pwm2);
+}
+
+void printInstructions() {
+  Serial.println("Commands:");
+  Serial.println("n = next setting");
+  Serial.println("p = previous setting");
+  Serial.println("r = repeat current setting");
+  Serial.println("0 to 15 = jump to a specific setting");
+}
+
+void setup() {
+  Serial.begin(9600);
+  delay(1500);
+
+  pinMode(PWM1_PIN, OUTPUT);
+  pinMode(PWM2_PIN, OUTPUT);
+
+  analogWriteResolution(12);
+  analogWriteFrequency(PWM_FREQ);
+
+  Serial.println("LPF manual test starting...");
+  printInstructions();
+  applySetting(currentIndex);
+}
+
+void loop() {
+  if (Serial.available()) {
+    String input = Serial.readStringUntil('\n');
+    input.trim();
+
+    if (input == "n") {
+      currentIndex++;
+      if (currentIndex > 15) currentIndex = 0;
+      applySetting(currentIndex);
+    }
+    else if (input == "p") {
+      currentIndex--;
+      if (currentIndex < 0) currentIndex = 15;
+      applySetting(currentIndex);
+    }
+    else if (input == "r") {
+      applySetting(currentIndex);
+    }
+    else {
+      int chosen = input.toInt();
+      if (input == "0" || chosen != 0) {
+        if (chosen >= 0 && chosen <= 15) {
+          currentIndex = chosen;
+          applySetting(currentIndex);
+        } else {
+          Serial.println("Enter a number from 0 to 15.");
+        }
+      } else {
+        Serial.println("Unknown command.");
+      }
+    }
+  }
+}
